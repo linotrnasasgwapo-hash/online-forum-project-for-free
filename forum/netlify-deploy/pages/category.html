@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover">
+<title>Category — NexTalk</title>
+<link rel="stylesheet" href="../assets/css/style.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+</head>
+<body>
+<nav class="navbar">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo"><span class="logo-icon">⬡</span> NexTalk</a>
+    <div class="nav-links" id="navLinks">
+      <a href="../index.html"><i class="fa fa-home"></i> Home</a>
+      <a href="create-post.html"><i class="fa fa-plus-circle"></i> New Thread</a>
+      <a href="about.html"><i class="fa fa-info-circle"></i> About</a>
+      <a href="contact.html"><i class="fa fa-envelope"></i> Contact</a>
+      <div class="nav-auth" id="navAuth"></div>
+    </div>
+    <button class="hamburger" id="hamburger"><i class="fa fa-bars"></i></button>
+  </div>
+</nav>
+
+<div id="pageContent"></div>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-bottom"><p>© 2025 NexTalk | Tajanlangit · Tianga · Matillano · Luna · Rubin</p></div>
+  </div>
+</footer>
+
+<div id="toast" class="toast hidden"></div>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/main.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const catId = new URLSearchParams(window.location.search).get('id');
+  const cat = catId ? NX.getCategoryById(catId) : null;
+  const content = document.getElementById('pageContent');
+
+  if (!cat) {
+    content.innerHTML = '<div class="container" style="padding:3rem 0;text-align:center;"><h2>Category not found.</h2><a href="../index.html" class="btn btn-outline mt-2">← Back Home</a></div>';
+    return;
+  }
+
+  document.title = cat.name + ' — NexTalk';
+
+  content.innerHTML = `
+  <div style="background:var(--bg2);border-bottom:1px solid var(--border2);padding:2.5rem 0 1.5rem;">
+    <div class="container">
+      <div class="breadcrumb"><a href="../index.html">Home</a><span>/</span><span>${escapeHtml(cat.name)}</span></div>
+      <div class="category-banner">
+        <div class="cat-icon-lg">${cat.icon}</div>
+        <div>
+          <h1 style="font-family:var(--font-display);font-size:1.8rem;font-weight:800;margin-bottom:0.3rem;">${escapeHtml(cat.name)}</h1>
+          <p style="color:var(--text2);font-size:0.9rem;">${escapeHtml(cat.description)}</p>
+          <div style="display:flex;gap:1.5rem;margin-top:0.75rem;">
+            <span style="font-size:0.82rem;color:var(--text3);"><i class="fa fa-list"></i> <strong style="color:var(--text2);">${NX.getCategoryThreadCount(catId)}</strong> threads</span>
+            <span style="font-size:0.82rem;color:var(--text3);"><i class="fa fa-comment"></i> <strong style="color:var(--text2);">${NX.getCategoryReplyCount(catId)}</strong> replies</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="category-page">
+    <div class="container">
+      <div class="filter-bar">
+        <button class="filter-btn active" onclick="sortThreads('all',this)">All</button>
+        <button class="filter-btn" onclick="sortThreads('top',this)">🔥 Top Voted</button>
+        <button class="filter-btn" onclick="sortThreads('newest',this)">🆕 Newest</button>
+        <button class="filter-btn" onclick="sortThreads('active',this)">💬 Most Replies</button>
+        <div class="spacer"></div>
+        <a href="create-post.html?cat=${catId}" class="btn btn-primary btn-sm"><i class="fa fa-plus"></i> New Thread</a>
+      </div>
+      <div id="threadsList" class="threads-list"></div>
+    </div>
+  </section>`;
+
+  renderThreads('all');
+});
+
+function renderThreads(sort) {
+  const catId = new URLSearchParams(window.location.search).get('id');
+  const user = NX.getCurrentUser();
+  const threads = NX.getThreadsWithAuthor(catId, sort);
+  const list = document.getElementById('threadsList');
+
+  if (!threads.length) {
+    const catParam = catId || '';
+    list.innerHTML = `<div class="empty-state"><div class="icon">💬</div><h3>No threads yet in this category</h3><p><a href="create-post.html?cat=${catParam}" style="color:var(--primary-light)">Start the first thread!</a></p></div>`;
+    return;
+  }
+
+  list.innerHTML = threads.map(t => {
+    const userVoted = user ? NX.hasVoted(user.id, t.id, null) : false;
+    return `
+    <div class="thread-item" onclick="window.location='thread.html?id=${t.id}'">
+      <div class="thread-vote">
+        <button class="vote-btn${userVoted ? ' active' : ''}" onclick="event.stopPropagation();handleVote('thread',${t.id},1,this)" title="Upvote"><i class="fa fa-chevron-up"></i></button>
+        <span class="vote-count">${t.votes}</span>
+        <button class="vote-btn" onclick="event.stopPropagation();handleVote('thread',${t.id},-1,this)" title="Downvote"><i class="fa fa-chevron-down"></i></button>
+      </div>
+      <div class="thread-body">
+        <div class="thread-title">${escapeHtml(t.title)}</div>
+        <div class="thread-excerpt">${escapeHtml(t.body.substring(0, 120))}</div>
+        <div class="thread-meta">
+          ${avatarHTML(t.author_name, 22, t.avatar_color)}
+          <span class="thread-meta-item" style="margin-left:0.2rem;">${escapeHtml(t.author_name)}</span>
+          <span class="thread-meta-item"><i class="fa fa-clock"></i> ${timeAgo(t.created_at)}</span>
+          <span class="thread-meta-item"><i class="fa fa-comment"></i> ${t.reply_count} replies</span>
+          <span class="thread-meta-item"><i class="fa fa-eye"></i> ${t.views}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function sortThreads(sort, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderThreads(sort);
+}
+</script>
+</body>
+</html>
